@@ -20,7 +20,8 @@ protocol LocationProvider: AnyObject {
 /// Residency is tracked at state/country granularity, so kilometer-level accuracy is enough.
 /// This avoids running GPS continuously:
 /// - Significant-change and visit monitoring relaunch the app after travel, even if it was terminated.
-/// - Low-accuracy standard updates (cell/Wi-Fi) keep the app current while it's running.
+/// - Low-accuracy standard updates (cell/Wi-Fi) run in the foreground and background. In the background
+///   there's no distance filter, so updates keep arriving while stationary and a new day is always recorded.
 /// - One-shot `requestLocation()` calls cover the heartbeat and background tasks.
 class CoreLocationProvider: NSObject, LocationProvider, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
@@ -30,14 +31,20 @@ class CoreLocationProvider: NSObject, LocationProvider, CLLocationManagerDelegat
     /// Fixes less accurate than this can't reliably tell which side of a border you're on.
     private let maximumUsableAccuracy: CLLocationAccuracy = 5000
 
+    /// Updates can arrive every few seconds in the background, so they're logged at most this often.
+    private let updateLogInterval: TimeInterval = 10 * 60
+    private var lastUpdateLogDate: Date = .distantPast
+
     override init() {
         super.init()
         manager.delegate = self
         manager.pausesLocationUpdatesAutomatically = false
         manager.showsBackgroundLocationIndicator = true
         manager.activityType = .other
-        manager.desiredAccuracy = kCLLocationAccuracyKilometer
-        manager.distanceFilter = 1000
+        // Start with background settings: a background relaunch never reports a scene-phase change,
+        // while becoming active switches to foreground settings via updateAccuracyForState.
+        manager.desiredAccuracy = kCLLocationAccuracyThreeKilometers
+        manager.distanceFilter = kCLDistanceFilterNone
     }
 
     func start() {
@@ -64,9 +71,12 @@ class CoreLocationProvider: NSObject, LocationProvider, CLLocationManagerDelegat
 
     func updateAccuracyForState(isForeground: Bool) {
         // Foreground: a bit more precision for the map. Background: the coarsest setting that
-        // still distinguishes states, which mostly avoids powering up GPS.
+        // still distinguishes states (cell/Wi-Fi, mostly without GPS), with no distance filter so a
+        // stationary phone still gets periodic updates and the first one after midnight records the new day.
         manager.desiredAccuracy = isForeground ? kCLLocationAccuracyHundredMeters : kCLLocationAccuracyThreeKilometers
-        manager.distanceFilter = isForeground ? 500 : 1000
+        manager.distanceFilter = isForeground ? 500 : kCLDistanceFilterNone
+        // Restart in case iOS stopped updates while the app was suspended or relaunched in the background.
+        manager.startUpdatingLocation()
         FileLogger.shared.log("LocationProvider: Accuracy set for \(isForeground ? "foreground" : "background").")
     }
 
@@ -75,7 +85,10 @@ class CoreLocationProvider: NSObject, LocationProvider, CLLocationManagerDelegat
             FileLogger.shared.log("LocationProvider: Ignoring update with unusable accuracy.")
             return
         }
-        FileLogger.shared.log("LocationProvider: Update \(location.coordinate.latitude.coarseCoordinate), \(location.coordinate.longitude.coarseCoordinate) at \(location.timestamp)")
+        if Date().timeIntervalSince(lastUpdateLogDate) >= updateLogInterval {
+            lastUpdateLogDate = Date()
+            FileLogger.shared.log("LocationProvider: Update \(location.coordinate.latitude.coarseCoordinate), \(location.coordinate.longitude.coarseCoordinate) at \(location.timestamp)")
+        }
         delegate?.didUpdateLocation(location)
     }
 

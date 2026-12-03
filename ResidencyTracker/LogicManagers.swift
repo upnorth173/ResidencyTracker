@@ -37,6 +37,15 @@ class TrackerManager: LocationProviderDelegate {
         guard isRecordingEnabled, !hasStarted else { return }
         hasStarted = true
         locationProvider.start()
+
+        // Request a fix as soon as the date changes, while the app is running (including in the
+        // background with location updates active), so a stationary day is recorded right away.
+        Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged) {
+                FileLogger.shared.log("TrackerManager: Calendar day changed.")
+                self?.performDailyHeartbeat()
+            }
+        }
     }
 
     /// One-time cleanup and catch-up work, run once per launch.
