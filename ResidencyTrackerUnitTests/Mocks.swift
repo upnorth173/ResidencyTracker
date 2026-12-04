@@ -7,8 +7,11 @@ final class MockLocationProvider: LocationProvider {
     weak var delegate: LocationProviderDelegate?
     private(set) var startCount = 0
     private(set) var requestCount = 0
+    private(set) var authorizationRequestCount = 0
+    var authorization = LocationAuthorization(status: .authorizedAlways, isReducedAccuracy: false)
 
     func start() { startCount += 1 }
+    func requestAuthorization() { authorizationRequestCount += 1 }
     func requestLocation() { requestCount += 1 }
     func updateAccuracyForState(isForeground: Bool) {}
 }
@@ -27,8 +30,7 @@ struct TestStore {
     var context: ModelContext { container.mainContext }
 
     init() throws {
-        let config = ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
-        container = try ModelContainer(for: ResidencyLog.self, configurations: config)
+        container = try ModelStore.makeInMemoryContainer()
         persister = SwiftDataPersister(modelContext: container.mainContext)
     }
 

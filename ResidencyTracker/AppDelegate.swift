@@ -21,6 +21,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         UIDevice.current.isBatteryMonitoringEnabled = true
 
         registerBackgroundTasks()
+        EnergyReporter.shared.start()
 
         if let tracker = trackerManager {
             tracker.start()
@@ -109,7 +110,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         scheduleBackupProcessing()
         run(task, name: "Backup") { [weak self] in
             guard let persister = self?.trackerManager?.dataPersister else { return }
-            await BackupManager.shared.performAutoBackup(records: persister.fetchAllEntries())
+            await BackupManager.shared.performAutoBackup(records: persister.fetchAllEntries(), evidence: persister.fetchAllEvidence())
         }
     }
 

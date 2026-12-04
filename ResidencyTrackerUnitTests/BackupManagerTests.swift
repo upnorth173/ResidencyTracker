@@ -25,6 +25,24 @@ struct BackupManagerTests {
         #expect(restored.contains { $0.locationName == "Oregon" && $0.latitude == 44 })
     }
 
+    @Test func restorePreservesAuditFields() async throws {
+        let source = try TestStore()
+        let log = ResidencyLog(date: .local(2024, 5, 1), locationName: "Oregon", latitude: 1, longitude: 1, source: .visit, timeZoneIdentifier: "America/Los_Angeles")
+        log.markEdited(newLocationName: "Idaho")
+        log.locationName = "Idaho"
+        source.context.insert(log)
+
+        let url = try #require(await BackupManager.shared.exportData(records: source.allEntries()))
+        let destination = try TestStore()
+        try BackupManager.shared.restore(from: url, persister: destination.persister)
+
+        let restored = try #require(destination.allEntries().first)
+        #expect(restored.entrySource == .visit)
+        #expect(restored.originalLocationName == "Oregon")
+        #expect(restored.modifiedAt != nil)
+        #expect(restored.timeZoneIdentifier == "America/Los_Angeles")
+    }
+
     @Test func restoreMergesWithoutDeletingExistingEntries() async throws {
         let store = try TestStore()
         store.persister.insertEntryIfUnique(date: .local(2024, 5, 1, 9), locationName: "Idaho", latitude: 1, longitude: 1)

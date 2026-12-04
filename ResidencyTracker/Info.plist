@@ -8,6 +8,10 @@
 		<string>com.residencytracker.backup</string>
 		<string>com.residencytracker.refresh</string>
 	</array>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>UIFileSharingEnabled</key>
+	<true/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

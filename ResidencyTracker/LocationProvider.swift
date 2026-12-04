@@ -3,15 +3,27 @@ import CoreLocation
 import CoreMotion
 
 protocol LocationProviderDelegate: AnyObject {
-    func didUpdateLocation(_ location: CLLocation)
+    func didUpdateLocation(_ location: CLLocation, source: EntrySource)
     func didUpdateMotion(_ stationary: Bool)
     func didFailWithError(_ error: Error)
+    func didChangeAuthorization(_ authorization: LocationAuthorization)
+}
+
+/// What the user has allowed, as far as recording residency days is concerned.
+struct LocationAuthorization: Equatable {
+    var status: CLAuthorizationStatus
+    /// True when Precise Location is off; fixes are then too coarse to tell states apart.
+    var isReducedAccuracy: Bool
 }
 
 protocol LocationProvider: AnyObject {
     var delegate: LocationProviderDelegate? { get set }
+    var authorization: LocationAuthorization { get }
     /// Begins monitoring. Must be called once; nothing is monitored before this.
+    /// Doesn't prompt for permission; monitoring takes effect once access is granted.
     func start()
+    /// Shows the system location permission prompt if the user hasn't been asked yet.
+    func requestAuthorization()
     /// Requests a single fresh fix, delivered through the delegate.
     func requestLocation()
     func updateAccuracyForState(isForeground: Bool)
@@ -47,14 +59,38 @@ class CoreLocationProvider: NSObject, LocationProvider, CLLocationManagerDelegat
         manager.distanceFilter = kCLDistanceFilterNone
     }
 
+    private var hasStarted = false
+
+    var authorization: LocationAuthorization {
+        LocationAuthorization(status: manager.authorizationStatus, isReducedAccuracy: manager.accuracyAuthorization == .reducedAccuracy)
+    }
+
     func start() {
+        hasStarted = true
+        startMotionTracking()
+        beginMonitoringIfAuthorized()
+    }
+
+    func requestAuthorization() {
+        // Shows the "While Using" prompt with a provisional upgrade to "Always".
         manager.requestAlwaysAuthorization()
+    }
+
+    private func beginMonitoringIfAuthorized() {
+        let status = manager.authorizationStatus
+        guard hasStarted, status == .authorizedAlways || status == .authorizedWhenInUse else { return }
         manager.allowsBackgroundLocationUpdates = true
         manager.startMonitoringSignificantLocationChanges()
         manager.startMonitoringVisits()
         manager.startUpdatingLocation()
-        startMotionTracking()
         FileLogger.shared.log("LocationProvider: Monitoring started.")
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let authorization = authorization
+        FileLogger.shared.log("LocationProvider: Authorization \(authorization.status.rawValue), reduced accuracy: \(authorization.isReducedAccuracy).")
+        beginMonitoringIfAuthorized()
+        delegate?.didChangeAuthorization(authorization)
     }
 
     private func startMotionTracking() {
@@ -82,6 +118,7 @@ class CoreLocationProvider: NSObject, LocationProvider, CLLocationManagerDelegat
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last(where: { $0.horizontalAccuracy >= 0 && $0.horizontalAccuracy <= maximumUsableAccuracy }) else {
+            // Expected when Precise Location is off; the dashboard warns about that case.
             FileLogger.shared.log("LocationProvider: Ignoring update with unusable accuracy.")
             return
         }
@@ -89,7 +126,7 @@ class CoreLocationProvider: NSObject, LocationProvider, CLLocationManagerDelegat
             lastUpdateLogDate = Date()
             FileLogger.shared.log("LocationProvider: Update \(location.coordinate.latitude.coarseCoordinate), \(location.coordinate.longitude.coarseCoordinate) at \(location.timestamp)")
         }
-        delegate?.didUpdateLocation(location)
+        delegate?.didUpdateLocation(location, source: .location)
     }
 
     func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
@@ -105,7 +142,7 @@ class CoreLocationProvider: NSObject, LocationProvider, CLLocationManagerDelegat
         )
         FileLogger.shared.log("LocationProvider: Visit event at \(location.timestamp)")
         guard visit.horizontalAccuracy <= maximumUsableAccuracy else { return }
-        delegate?.didUpdateLocation(location)
+        delegate?.didUpdateLocation(location, source: .visit)
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {

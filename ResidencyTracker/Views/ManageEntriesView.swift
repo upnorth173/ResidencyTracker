@@ -19,7 +19,7 @@ struct ManageEntriesView: View {
     @State private var editStartDate: Date = Date()
     @State private var editEndDate: Date = Date()
     @State private var filterState: String? = nil
-    @State private var editName: String = ""
+    @State private var editName: String?
     @State private var editLat: String = ""
     @State private var editLon: String = ""
 
@@ -74,10 +74,6 @@ struct ManageEntriesView: View {
         return true
     }
 
-    private var statePicker: some View {
-        ForEach(USState.names, id: \.self) { Text($0).tag($0 as String?) }
-    }
-
     var body: some View {
         NavigationStack {
             Form {
@@ -92,39 +88,34 @@ struct ManageEntriesView: View {
                 Section("Add Entries") {
                     DatePicker("Start Date", selection: $addStartDate, displayedComponents: .date)
                     DatePicker("End Date", selection: $addEndDate, displayedComponents: .date)
-                    Picker("State", selection: $addState) {
-                        Text("Select a state").tag(nil as String?)
-                        statePicker
-                    }
+                    LocationPicker(title: "Location", selection: $addState)
                     TextField("Latitude (Optional)", text: $addLat).keyboardType(.numbersAndPunctuation)
                     TextField("Longitude (Optional)", text: $addLon).keyboardType(.numbersAndPunctuation)
                     Button("Add Range") {
                         guard let state = addState else {
-                            showFeedback("Please select a state.", isError: true)
+                            showFeedback("Please select a location.", isError: true)
                             return
                         }
                         guard validateRange(addStartDate, addEndDate),
                               let coordinates = parseCoordinates(lat: addLat, lon: addLon) else { return }
                         let added = entryManager.addEntries(startDate: addStartDate, endDate: addEndDate, locationName: state, lat: coordinates.lat, lon: coordinates.lon)
-                        showFeedback("Added \(added) day(s) for \(state).")
+                        showFeedback(localizedInflected("Added ^[\(added) day](inflect: true) for \(state)."))
                     }
                 }
 
                 Section("Modify/Delete Entries") {
                     DatePicker("Start Date", selection: $editStartDate, displayedComponents: .date)
                     DatePicker("End Date", selection: $editEndDate, displayedComponents: .date)
-                    Picker("Filter State", selection: $filterState) {
-                        Text("Select a state").tag(nil as String?)
-                        statePicker
-                    }
-                    TextField("New Location Name (Optional)", text: $editName)
+                    LocationPicker(title: "Entries In", selection: $filterState)
+                    // A picker, not free text, so a rename can't create a misspelled location.
+                    LocationPicker(title: "Change To", selection: $editName, noneLabel: "Keep current location")
                     TextField("New Latitude (Optional)", text: $editLat).keyboardType(.numbersAndPunctuation)
                     TextField("New Longitude (Optional)", text: $editLon).keyboardType(.numbersAndPunctuation)
 
                     HStack {
                         Button("Modify Range") {
                             guard filterState != nil else {
-                                showFeedback("Please select a state.", isError: true)
+                                showFeedback("Please select a location.", isError: true)
                                 return
                             }
                             guard validateRange(editStartDate, editEndDate) else { return }
@@ -136,7 +127,7 @@ struct ManageEntriesView: View {
 
                         Button("Delete Range", role: .destructive) {
                             guard filterState != nil else {
-                                showFeedback("Please select a state.", isError: true)
+                                showFeedback("Please select a location.", isError: true)
                                 return
                             }
                             guard validateRange(editStartDate, editEndDate) else { return }
@@ -149,23 +140,29 @@ struct ManageEntriesView: View {
                     Button("Modify Entries") {
                         guard let state = filterState,
                               let coordinates = parseCoordinates(lat: editLat, lon: editLon) else { return }
-                        let newName = editName.trimmingCharacters(in: .whitespaces)
-                        let count = entryManager.modifyEntries(startDate: editStartDate, endDate: editEndDate, state: state, newName: newName.isEmpty ? state : newName, newLat: coordinates.lat, newLon: coordinates.lon)
-                        showFeedback("Modified \(count) entries for \(state).")
+                        let count = entryManager.modifyEntries(startDate: editStartDate, endDate: editEndDate, state: state, newName: editName ?? state, newLat: coordinates.lat, newLon: coordinates.lon)
+                        showFeedback(localizedInflected("Modified ^[\(count) entry](inflect: true) for \(state)."))
                     }
                 }
                 .confirmationDialog("Confirm Deletion", isPresented: $isShowingDeleteDialog, titleVisibility: .visible) {
                     Button("Delete Entries", role: .destructive) {
                         guard let state = filterState else { return }
                         let count = entryManager.deleteEntries(startDate: editStartDate, endDate: editEndDate, state: state)
-                        showFeedback("Deleted \(count) entries for \(state).")
+                        showFeedback(localizedInflected("Deleted ^[\(count) entry](inflect: true) for \(state)."))
                     }
                 }
 
                 Section("Existing Entries") {
                     ForEach(logs, id: \.persistentModelID) { log in
                         NavigationLink(destination: EditEntryView(log: log)) {
-                            Text("\((log.date ?? Date.distantPast).formatted(date: .abbreviated, time: .omitted)) - \(log.locationName ?? Constants.unknown)")
+                            VStack(alignment: .leading) {
+                                Text("\((log.date ?? Date.distantPast).formatted(date: .abbreviated, time: .omitted)) - \(log.locationName ?? Constants.unknown)")
+                                if let source = log.entrySource {
+                                    Text(log.wasEdited ? "\(source.shortName), edited" : source.shortName)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
                         }
                     }
                 }

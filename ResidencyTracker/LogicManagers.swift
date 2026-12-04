@@ -19,6 +19,13 @@ class TrackerManager: LocationProviderDelegate {
     private var isStationary: Bool = false
     private var hasStarted = false
 
+    /// Location permission as last reported by the provider.
+    private(set) var authorization: LocationAuthorization
+    /// Whether iOS lets the app run its scheduled background tasks. Updated when the app becomes active.
+    var isBackgroundRefreshAvailable = true
+    /// Called after a new entry is recorded or pending entries are resolved, e.g. to check alerts or refresh the widget.
+    var onEntriesChanged: (() -> Void)?
+
     init(locationProvider: LocationProvider, geocoderService: GeocoderService, dataPersister: DataPersister, isRecordingEnabled: Bool? = nil) {
         self.locationProvider = locationProvider
         self.geocoderService = geocoderService
@@ -26,10 +33,11 @@ class TrackerManager: LocationProviderDelegate {
         self.engine = LocationEngine(dataPersister: dataPersister)
         let isRecordingEnabled = isRecordingEnabled ?? DeviceRole.isRecordingDevice
         self.isRecordingEnabled = isRecordingEnabled
-        self.statusMessage = isRecordingEnabled ? "Ready - Background Monitoring Active" : "Viewing Synced Data"
+        self.statusMessage = isRecordingEnabled ? String(localized: "Ready - Background Monitoring Active") : String(localized: "Viewing Synced Data")
+        self.authorization = locationProvider.authorization
 
         self.locationProvider.delegate = self
-        FileLogger.shared.log("TrackerManager: Initialized (recording \(isRecordingEnabled ? "enabled" : "disabled")).")
+        FileLogger.shared.log("TrackerManager: Initialized (recording \(isRecordingEnabled ? String(localized: "enabled") : String(localized: "disabled"))).")
     }
 
     /// Starts location monitoring. Safe to call more than once.
@@ -48,9 +56,38 @@ class TrackerManager: LocationProviderDelegate {
         }
     }
 
+    /// Shows the system location prompt, if the user hasn't been asked yet.
+    func requestAuthorization() {
+        guard isRecordingEnabled else { return }
+        locationProvider.requestAuthorization()
+    }
+
+    /// Problems that stop days being recorded, most serious first. Empty when tracking is healthy.
+    var healthIssues: [TrackingIssue] {
+        guard isRecordingEnabled else { return [] }
+        var issues: [TrackingIssue] = []
+        switch authorization.status {
+        case .notDetermined: issues.append(.permissionNotRequested)
+        case .denied, .restricted: issues.append(.locationDenied)
+        case .authorizedWhenInUse: issues.append(.whenInUseOnly)
+        default: break
+        }
+        if authorization.isReducedAccuracy && authorization.status != .denied {
+            issues.append(.reducedAccuracy)
+        }
+        if !isBackgroundRefreshAvailable {
+            issues.append(.backgroundRefreshOff)
+        }
+        return issues
+    }
+
     /// One-time cleanup and catch-up work, run once per launch.
+    /// Only the recording device changes data here; viewers just display what syncs from it,
+    /// so two devices never rewrite or purge the same entries at once.
     func runStartupMaintenance() async {
+        guard isRecordingEnabled else { return }
         dataPersister.migrateLocationNames()
+        dataPersister.migrateLocationCodes()
         dataPersister.migrateUnknownToPending()
         dataPersister.checkDataIntegrity()
         dataPersister.purgeAllDuplicates()
@@ -58,24 +95,33 @@ class TrackerManager: LocationProviderDelegate {
         performDailyHeartbeat()
     }
 
-    func didUpdateLocation(_ location: CLLocation) {
-        Task { await handleLocation(location) }
+    func didUpdateLocation(_ location: CLLocation, source: EntrySource) {
+        Task { await handleLocation(location, source: source) }
     }
 
-    /// Geocodes a location and records it, or saves it as pending if geocoding fails.
-    func handleLocation(_ location: CLLocation) async {
-        guard isRecordingEnabled else { return }
-
-        if let state = await geocoderService.reverseGeocode(location: location) {
-            await engine.process(location: location, state: state)
-            lastSyncTime = Date()
-            statusMessage = state
-        } else {
-            recordPending(location)
+    func didChangeAuthorization(_ authorization: LocationAuthorization) {
+        self.authorization = authorization
+        if authorization.status == .authorizedAlways || authorization.status == .authorizedWhenInUse {
+            performDailyHeartbeat()
         }
     }
 
-    private func recordPending(_ location: CLLocation) {
+    /// Geocodes a location and records it, or saves it as pending if geocoding fails.
+    func handleLocation(_ location: CLLocation, source: EntrySource = .location) async {
+        guard isRecordingEnabled else { return }
+
+        if let state = await geocoderService.reverseGeocode(location: location) {
+            if engine.process(location: location, state: state, source: source) {
+                onEntriesChanged?()
+            }
+            lastSyncTime = Date()
+            statusMessage = state
+        } else {
+            recordPending(location, source: source)
+        }
+    }
+
+    private func recordPending(_ location: CLLocation, source: EntrySource) {
         let dayKey = DayKey.make(for: location.timestamp)
 
         // Only reuse a pending entry from the same day. Moving an older one would erase that day.
@@ -91,10 +137,11 @@ class TrackerManager: LocationProviderDelegate {
                 latitude: location.coordinate.latitude,
                 longitude: location.coordinate.longitude,
                 isPending: true,
-                status: Constants.pending
+                status: Constants.pending,
+                source: source
             )
         }
-        statusMessage = "Location Saved - Resolving"
+        statusMessage = String(localized: "Location Saved - Resolving")
     }
 
     func didUpdateMotion(_ stationary: Bool) {
@@ -107,7 +154,7 @@ class TrackerManager: LocationProviderDelegate {
 
     func didFailWithError(_ error: Error) {
         let denied = (error as? CLError)?.code == .denied
-        statusMessage = denied ? "Location Access Denied" : "GPS Status: Limited accuracy"
+        statusMessage = denied ? String(localized: "Location Access Denied") : String(localized: "GPS Status: Limited accuracy")
     }
 
     /// Requests a single fresh location fix.
@@ -148,6 +195,7 @@ class TrackerManager: LocationProviderDelegate {
             guard let lat = log.latitude, let lon = log.longitude else { continue }
             if let resolvedState = await geocoderService.reverseGeocode(location: CLLocation(latitude: lat, longitude: lon)) {
                 log.locationName = resolvedState
+                log.locationCode = LocationKey.code(forName: resolvedState)
                 log.isPending = false
                 log.status = Constants.verified
                 resolvedAny = true
@@ -159,6 +207,43 @@ class TrackerManager: LocationProviderDelegate {
             dataPersister.save()
             // A resolved entry may duplicate one already recorded for that day.
             dataPersister.purgeAllDuplicates()
+            onEntriesChanged?()
         }
+    }
+}
+
+/// Something that prevents residency days being recorded reliably.
+enum TrackingIssue: String, Identifiable {
+    case permissionNotRequested
+    case locationDenied
+    case whenInUseOnly
+    case reducedAccuracy
+    case backgroundRefreshOff
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .permissionNotRequested: String(localized: "Location access not set up")
+        case .locationDenied: String(localized: "Location access is off")
+        case .whenInUseOnly: String(localized: "Background tracking is off")
+        case .reducedAccuracy: String(localized: "Precise Location is off")
+        case .backgroundRefreshOff: String(localized: "Background App Refresh is off")
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .permissionNotRequested: String(localized: "Allow location access so the app can record which state or country you're in each day.")
+        case .locationDenied: String(localized: "No days are being recorded. Turn on location access in Settings.")
+        case .whenInUseOnly: String(localized: "Days are only recorded while the app is open. Choose \"Always\" in Settings.")
+        case .reducedAccuracy: String(localized: "Approximate locations are too coarse to tell states apart, so they're ignored. Turn on Precise Location in Settings.")
+        case .backgroundRefreshOff: String(localized: "Daily check-ins can't run in the background, so quiet days may be missed. Turn it on in Settings.")
+        }
+    }
+
+    /// True when the fix is the system permission prompt rather than the Settings app.
+    var canRequestInApp: Bool {
+        self == .permissionNotRequested
     }
 }

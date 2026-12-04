@@ -5,6 +5,7 @@ import SwiftData
 
 struct ContentView: View {
     @Environment(TrackerManager.self) private var trackerManager
+    @Environment(\.modelContext) private var modelContext
     @Query(sort: \ResidencyTracker.date, order: .reverse) private var logs: [ResidencyTracker]
 
     @AppStorage("userName") private var userName: String = ""
@@ -20,11 +21,21 @@ struct ContentView: View {
     @State private var isProfileExpanded = false
     @State private var isMapPresented = false
     @State private var isHealthViewPresented = false
+    @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
+
+    /// First launch on the recording device, before location access has been asked for.
+    private var needsOnboarding: Binding<Bool> {
+        Binding(
+            get: { trackerManager.isRecordingEnabled && !hasCompletedOnboarding && trackerManager.authorization.status == .notDetermined },
+            set: { if !$0 { hasCompletedOnboarding = true } }
+        )
+    }
 
     private let exporter = ExportManager()
 
     var body: some View {
         let filteredLogs = ResidencyStats.records(logs, inYear: selectedYear)
+        let healthIssues = trackerManager.healthIssues
 
         NavigationStack {
             ScrollView {
@@ -37,7 +48,11 @@ struct ContentView: View {
                         Task { await trackerManager.refreshLocationAsync() }
                     }
 
-                    ProfileView(isExpanded: $isProfileExpanded, userName: $userName, userLocation: $userLocation)
+                    if !healthIssues.isEmpty {
+                        TrackingHealthBanner(issues: healthIssues) { trackerManager.requestAuthorization() }
+                    }
+
+                    ProfileView(isExpanded: $isProfileExpanded, userName: $userName, userLocation: $userLocation, isRecordingDevice: trackerManager.isRecordingEnabled)
 
                     Picker("Year", selection: $selectedYear) {
                         ForEach(ResidencyStats.availableYears(logs), id: \.self) { year in Text(String(year)).tag(year) }
@@ -45,7 +60,8 @@ struct ContentView: View {
                     .pickerStyle(.segmented)
                     .padding(.horizontal)
 
-                    StatsView(stats: ResidencyStats.compute(filteredLogs), logs: filteredLogs)
+                    YearSummarySection(year: selectedYear)
+
                     ActivityHistoryView(isExpanded: $isHistoryExpanded, logs: filteredLogs)
 
                     Button("System Health Diagnostics") { isHealthViewPresented = true }
@@ -72,11 +88,13 @@ struct ContentView: View {
             }
             .background(Color(UIColor.systemGroupedBackground))
             .navigationTitle("Residency Tracker Audit")
+            .navigationDestination(for: DashboardRoute.self) { DashboardDestination(route: $0) }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button {
-                            if let url = exporter.generatePDF(records: filteredLogs, forYear: selectedYear, name: userName, location: userLocation) {
+                            let evidence = SwiftDataPersister(modelContext: modelContext).fetchAllEvidence()
+                            if let url = exporter.generatePDF(allRecords: logs, evidence: evidence, forYear: selectedYear, name: userName, location: userLocation) {
                                 pdfURL = url
                             } else {
                                 isShowingNoDataAlert = true
@@ -84,10 +102,21 @@ struct ContentView: View {
                         } label: { Label("Export PDF", systemImage: "doc.text.magnifyingglass") }
 
                         Button {
+                            // Quick Look shows the CSV and offers Share for sending it to an accountant.
+                            let evidence = SwiftDataPersister(modelContext: modelContext).fetchAllEvidence()
+                            if let url = exporter.generateCSV(allRecords: logs, evidence: evidence, forYear: selectedYear) {
+                                pdfURL = url
+                            } else {
+                                isShowingNoDataAlert = true
+                            }
+                        } label: { Label("Export CSV", systemImage: "tablecells") }
+
+                        Button {
                             backupURL = nil
                             isExporting = true
                         } label: { Label("Backup JSON", systemImage: "arrow.down.doc") }
                     } label: { Image(systemName: "square.and.arrow.up").font(.title2).foregroundStyle(.blue) }
+                    .accessibilityLabel("Export")
                 }
             }
         }
@@ -106,11 +135,18 @@ struct ContentView: View {
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { isHealthViewPresented = false } } }
             }
         }
+        .sheet(isPresented: needsOnboarding) {
+            OnboardingView {
+                hasCompletedOnboarding = true
+                trackerManager.requestAuthorization()
+                Task { await ThresholdAlertManager.shared.requestAuthorization() }
+            }
+        }
         .sheet(isPresented: $isExporting) {
             BackupExportSheet(backupURL: backupURL) { isExporting = false }
                 .task {
                     if backupURL == nil {
-                        backupURL = await BackupManager.shared.exportData(records: logs)
+                        backupURL = await BackupManager.shared.exportData(records: logs, evidence: SwiftDataPersister(modelContext: modelContext).fetchAllEvidence())
                     }
                 }
         }

@@ -39,6 +39,13 @@ nonisolated enum DayKey {
     }
 }
 
+/// A localized string with automatic grammar agreement, for text built outside SwiftUI views.
+/// Mark counted words with inflection markup, e.g. `"^[\(count) day](inflect: true) to go"`,
+/// and they agree with the number ("1 day", "2 days") in every supported language.
+nonisolated func localizedInflected(_ value: String.LocalizationValue) -> String {
+    String(AttributedString(localized: value).characters)
+}
+
 enum DeviceRole {
     /// Only iPhones record locations automatically. Other devices (iPad, Mac) sync and
     /// display the iPhone's data via iCloud but never add entries for where they sit.

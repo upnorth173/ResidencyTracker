@@ -63,6 +63,11 @@ extension FileManager {
         try? createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }
+
+    /// Makes a foreground-created export (PDF, CSV) unreadable while the phone is locked.
+    nonisolated func protectCompletely(_ url: URL) {
+        try? setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
+    }
 }
 
 extension Double {

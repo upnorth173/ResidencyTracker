@@ -31,29 +31,15 @@ class AppleGeocoderService: GeocoderService {
 
         do {
             guard let request = MKReverseGeocodingRequest(location: location) else { return nil }
-            let mapItems = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<[MKMapItem], Error>) in
+            // Map items aren't Sendable, so the name is worked out inside the callback and only the string crosses back.
+            let locationName = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<String?, Error>) in
                 request.getMapItems { mapItems, error in
-                    if let error = error {
+                    if let error {
                         continuation.resume(throwing: error)
                     } else {
-                        continuation.resume(returning: mapItems ?? [])
+                        continuation.resume(returning: mapItems?.first?.addressRepresentations.flatMap(Self.locationName(from:)))
                     }
                 }
-            }
-
-            guard let representations = mapItems.first?.addressRepresentations else { return nil }
-
-            let locationName: String?
-            // Compare the region code rather than the localized country name, which varies by device language.
-            if representations.region == .unitedStates {
-                let candidates = [
-                    representations.cityWithContext(.full),
-                    representations.fullAddress(includingRegion: false, singleLine: true)
-                ]
-                locationName = candidates.compactMap { $0 }.lazy.compactMap { USState.find(inAddress: $0) }.first?.name
-            } else {
-                // Outside the US, residency is tracked per country.
-                locationName = representations.regionName
             }
 
             if let name = locationName {
@@ -67,5 +53,20 @@ class AppleGeocoderService: GeocoderService {
             FileLogger.shared.log("Geocoder: Reverse geocoding failed: \(error.localizedDescription)")
             return nil
         }
+    }
+
+    /// The state (inside the US) or country (elsewhere) an address is in.
+    private nonisolated static func locationName(from representations: MKAddressRepresentations) -> String? {
+        // Compare the region code rather than the localized country name, which varies by device language.
+        if representations.region == .unitedStates {
+            let candidates = [
+                representations.cityWithContext(.full),
+                representations.fullAddress(includingRegion: false, singleLine: true)
+            ]
+            return candidates.compactMap { $0 }.lazy.compactMap { USState.find(inAddress: $0) }.first?.name
+        }
+        // Outside the US, residency is tracked per country. Name it from its region code,
+        // so the name always maps back to the same code.
+        return representations.region.flatMap { Country.name(forCode: $0.identifier) } ?? representations.regionName
     }
 }

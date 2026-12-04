@@ -7,15 +7,19 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		322B6AE52FCB518400E16ED7 /* ExportManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 322B6AE42FCB518400E16ED7 /* ExportManager.swift */; };
-		326ACEDC2FDD95C100D5C8C0 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 326ACEDB2FDD95C100D5C8C0 /* Constants.swift */; };
-		326ACEE22FDD972100D5C8C0 /* FileLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 326ACEE12FDD972100D5C8C0 /* FileLogger.swift */; };
-		32875CD02F82AC6B00F3EF71 /* StateCoordinateManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32875CCF2F82AC6B00F3EF71 /* StateCoordinateManager.swift */; };
-		32875CD42F82AF7C00F3EF71 /* MapViewComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32875CD32F82AF7C00F3EF71 /* MapViewComponents.swift */; };
-		DA229CD52F4BA0EB0057F10C /* ResidencyTrackerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA229CD42F4BA0E30057F10C /* ResidencyTrackerApp.swift */; };
+		32B5DF0F30C1F74A007AA908 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 32B5DF0E30C1F74A007AA908 /* WidgetKit.framework */; };
+		32B5DF1130C1F74A007AA908 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 32B5DF1030C1F74A007AA908 /* SwiftUI.framework */; };
+		32B5DF1C30C1F74A007AA908 /* ResidencyWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 32B5DF0C30C1F74A007AA908 /* ResidencyWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		32B5DF1A30C1F74A007AA908 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = DA229CB32F4B9A750057F10C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 32B5DF0B30C1F74A007AA908;
+			remoteInfo = ResidencyWidgetExtension;
+		};
 		32BD7FFA2FAF8E4300EFC27A /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = DA229CB32F4B9A750057F10C /* Project object */;
@@ -32,19 +36,37 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		32B5DF2130C1F74A007AA908 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				32B5DF1C30C1F74A007AA908 /* ResidencyWidgetExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
-		322B6AE42FCB518400E16ED7 /* ExportManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportManager.swift; sourceTree = "<group>"; };
-		326ACEDB2FDD95C100D5C8C0 /* Constants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Constants.swift; sourceTree = "<group>"; };
-		326ACEE12FDD972100D5C8C0 /* FileLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileLogger.swift; sourceTree = "<group>"; };
-		32875CCF2F82AC6B00F3EF71 /* StateCoordinateManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateCoordinateManager.swift; sourceTree = "<group>"; };
-		32875CD32F82AF7C00F3EF71 /* MapViewComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapViewComponents.swift; sourceTree = "<group>"; };
+		32B5DF0C30C1F74A007AA908 /* ResidencyWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ResidencyWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		32B5DF0E30C1F74A007AA908 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = /System/Library/Frameworks/WidgetKit.framework; sourceTree = "<absolute>"; };
+		32B5DF1030C1F74A007AA908 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = /System/Library/Frameworks/SwiftUI.framework; sourceTree = "<absolute>"; };
 		32BD7FF42FAF8E4300EFC27A /* ResidencyTrackerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ResidencyTrackerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		32BD80052FAF9D1400EFC27A /* ResidencyTrackerUnitTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ResidencyTrackerUnitTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		DA229CBB2F4B9A750057F10C /* ResidencyTracker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ResidencyTracker.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		DA229CD42F4BA0E30057F10C /* ResidencyTrackerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResidencyTrackerApp.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		32B5DF2030C1F74A007AA908 /* Exceptions for "ResidencyWidget" folder in "ResidencyWidgetExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 32B5DF0B30C1F74A007AA908 /* ResidencyWidgetExtension */;
+		};
 		DA229CD02F4B9F060057F10C /* Exceptions for "ResidencyTracker" folder in "ResidencyTracker" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -55,6 +77,14 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		32B5DF1230C1F74A007AA908 /* ResidencyWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				32B5DF2030C1F74A007AA908 /* Exceptions for "ResidencyWidget" folder in "ResidencyWidgetExtension" target */,
+			);
+			path = ResidencyWidget;
+			sourceTree = "<group>";
+		};
 		32BD7FF52FAF8E4300EFC27A /* ResidencyTrackerUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = ResidencyTrackerUITests;
@@ -63,6 +93,11 @@
 		32BD80062FAF9D1400EFC27A /* ResidencyTrackerUnitTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = ResidencyTrackerUnitTests;
+			sourceTree = "<group>";
+		};
+		32C0A0012FE0000100A1B2C3 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
 			sourceTree = "<group>";
 		};
 		DA229CBD2F4B9A750057F10C /* ResidencyTracker */ = {
@@ -76,6 +111,15 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		32B5DF0930C1F74A007AA908 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				32B5DF1130C1F74A007AA908 /* SwiftUI.framework in Frameworks */,
+				32B5DF0F30C1F74A007AA908 /* WidgetKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		32BD7FF12FAF8E4300EFC27A /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -100,27 +144,25 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		323F4D1C2FD9C96E00757AC5 /* Services */ = {
+		32B5DF0D30C1F74A007AA908 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
+				32B5DF0E30C1F74A007AA908 /* WidgetKit.framework */,
+				32B5DF1030C1F74A007AA908 /* SwiftUI.framework */,
 			);
-			path = Services;
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 		DA229CB22F4B9A750057F10C = {
 			isa = PBXGroup;
 			children = (
-				DA229CD42F4BA0E30057F10C /* ResidencyTrackerApp.swift */,
 				DA229CBD2F4B9A750057F10C /* ResidencyTracker */,
+				32C0A0012FE0000100A1B2C3 /* Shared */,
 				32BD7FF52FAF8E4300EFC27A /* ResidencyTrackerUITests */,
 				32BD80062FAF9D1400EFC27A /* ResidencyTrackerUnitTests */,
+				32B5DF1230C1F74A007AA908 /* ResidencyWidget */,
+				32B5DF0D30C1F74A007AA908 /* Frameworks */,
 				DA229CBC2F4B9A750057F10C /* Products */,
-				32875CCF2F82AC6B00F3EF71 /* StateCoordinateManager.swift */,
-				32875CD32F82AF7C00F3EF71 /* MapViewComponents.swift */,
-				322B6AE42FCB518400E16ED7 /* ExportManager.swift */,
-				323F4D1C2FD9C96E00757AC5 /* Services */,
-				326ACEDB2FDD95C100D5C8C0 /* Constants.swift */,
-				326ACEE12FDD972100D5C8C0 /* FileLogger.swift */,
 			);
 			sourceTree = "<group>";
 		};
@@ -130,6 +172,7 @@
 				DA229CBB2F4B9A750057F10C /* ResidencyTracker.app */,
 				32BD7FF42FAF8E4300EFC27A /* ResidencyTrackerUITests.xctest */,
 				32BD80052FAF9D1400EFC27A /* ResidencyTrackerUnitTests.xctest */,
+				32B5DF0C30C1F74A007AA908 /* ResidencyWidgetExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -137,6 +180,29 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		32B5DF0B30C1F74A007AA908 /* ResidencyWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 32B5DF1D30C1F74A007AA908 /* Build configuration list for PBXNativeTarget "ResidencyWidgetExtension" */;
+			buildPhases = (
+				32B5DF0830C1F74A007AA908 /* Sources */,
+				32B5DF0930C1F74A007AA908 /* Frameworks */,
+				32B5DF0A30C1F74A007AA908 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				32B5DF1230C1F74A007AA908 /* ResidencyWidget */,
+				32C0A0012FE0000100A1B2C3 /* Shared */,
+			);
+			name = ResidencyWidgetExtension;
+			packageProductDependencies = (
+			);
+			productName = ResidencyWidgetExtension;
+			productReference = 32B5DF0C30C1F74A007AA908 /* ResidencyWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		32BD7FF32FAF8E4300EFC27A /* ResidencyTrackerUITests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 32BD7FFE2FAF8E4300EFC27A /* Build configuration list for PBXNativeTarget "ResidencyTrackerUITests" */;
@@ -190,12 +256,15 @@
 				DA229CB72F4B9A750057F10C /* Sources */,
 				DA229CB82F4B9A750057F10C /* Frameworks */,
 				DA229CB92F4B9A750057F10C /* Resources */,
+				32B5DF2130C1F74A007AA908 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				32B5DF1B30C1F74A007AA908 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
+				32C0A0012FE0000100A1B2C3 /* Shared */,
 				DA229CBD2F4B9A750057F10C /* ResidencyTracker */,
 			);
 			name = ResidencyTracker;
@@ -212,9 +281,12 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
-				LastSwiftUpdateCheck = 2640;
-				LastUpgradeCheck = 2640;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
 				TargetAttributes = {
+					32B5DF0B30C1F74A007AA908 = {
+						CreatedOnToolsVersion = 27.2;
+					};
 					32BD7FF32FAF8E4300EFC27A = {
 						CreatedOnToolsVersion = 26.4.1;
 						TestTargetID = DA229CBA2F4B9A750057F10C;
@@ -245,11 +317,19 @@
 				DA229CBA2F4B9A750057F10C /* ResidencyTracker */,
 				32BD7FF32FAF8E4300EFC27A /* ResidencyTrackerUITests */,
 				32BD80042FAF9D1400EFC27A /* ResidencyTrackerUnitTests */,
+				32B5DF0B30C1F74A007AA908 /* ResidencyWidgetExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		32B5DF0A30C1F74A007AA908 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		32BD7FF22FAF8E4300EFC27A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -274,6 +354,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		32B5DF0830C1F74A007AA908 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		32BD7FF02FAF8E4300EFC27A /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -292,18 +379,17 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				326ACEDC2FDD95C100D5C8C0 /* Constants.swift in Sources */,
-				326ACEE22FDD972100D5C8C0 /* FileLogger.swift in Sources */,
-				32875CD42F82AF7C00F3EF71 /* MapViewComponents.swift in Sources */,
-				DA229CD52F4BA0EB0057F10C /* ResidencyTrackerApp.swift in Sources */,
-				322B6AE52FCB518400E16ED7 /* ExportManager.swift in Sources */,
-				32875CD02F82AC6B00F3EF71 /* StateCoordinateManager.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		32B5DF1B30C1F74A007AA908 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 32B5DF0B30C1F74A007AA908 /* ResidencyWidgetExtension */;
+			targetProxy = 32B5DF1A30C1F74A007AA908 /* PBXContainerItemProxy */;
+		};
 		32BD7FFB2FAF8E4300EFC27A /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = DA229CBA2F4B9A750057F10C /* ResidencyTracker */;
@@ -317,6 +403,94 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		32B5DF1E30C1F74A007AA908 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_ENTITLEMENTS = ResidencyWidget/ResidencyWidget.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "2026-12-03";
+				DEVELOPMENT_TEAM = W8LV5G2JCG;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ResidencyWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Residency;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 27.2;
+				MARKETING_VERSION = 0.99;
+				PRODUCT_BUNDLE_IDENTIFIER = com.brucekall.ResidencyTrackerV3.ResidencyWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				XROS_DEPLOYMENT_TARGET = 27.2;
+			};
+			name = Debug;
+		};
+		32B5DF1F30C1F74A007AA908 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_ENTITLEMENTS = ResidencyWidget/ResidencyWidget.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "2026-12-03";
+				DEVELOPMENT_TEAM = W8LV5G2JCG;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ResidencyWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Residency;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 27.2;
+				MARKETING_VERSION = 0.99;
+				PRODUCT_BUNDLE_IDENTIFIER = com.brucekall.ResidencyTrackerV3.ResidencyWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				XROS_DEPLOYMENT_TARGET = 27.2;
+			};
+			name = Release;
+		};
 		32BD7FFC2FAF8E4300EFC27A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -333,7 +507,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = ResidencyTracker;
 			};
@@ -355,7 +529,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = ResidencyTracker;
 				VALIDATE_PRODUCT = YES;
@@ -379,7 +553,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ResidencyTracker.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ResidencyTracker";
 			};
@@ -402,7 +576,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ResidencyTracker.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ResidencyTracker";
 				VALIDATE_PRODUCT = YES;
@@ -537,7 +711,7 @@
 				CODE_SIGN_ENTITLEMENTS = ResidencyTracker/ResidencyTracker.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = "2026-11-04";
+				CURRENT_PROJECT_VERSION = "2026-12-03";
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = W8LV5G2JCG;
 				ENABLE_APP_SANDBOX = YES;
@@ -552,6 +726,7 @@
 				INFOPLIST_KEY_NSLocationAlwaysUsageDescription = "This app tracks your location in the background to automatically record your state residency days for tax audit purposes";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "We need location access to track your residency.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "We need motion access to track stationary state for battery-efficient location monitoring.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Photo dates and locations are used to suggest where you were on days with no entry. Photos never leave your device.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -579,7 +754,7 @@
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				XROS_DEPLOYMENT_TARGET = 26.2;
 			};
@@ -593,7 +768,7 @@
 				CODE_SIGN_ENTITLEMENTS = ResidencyTracker/ResidencyTracker.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = "2026-11-04";
+				CURRENT_PROJECT_VERSION = "2026-12-03";
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = W8LV5G2JCG;
 				ENABLE_APP_SANDBOX = YES;
@@ -608,6 +783,7 @@
 				INFOPLIST_KEY_NSLocationAlwaysUsageDescription = "This app tracks your location in the background to automatically record your state residency days for tax audit purposes";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "We need location access to track your residency.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "We need motion access to track stationary state for battery-efficient location monitoring.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Photo dates and locations are used to suggest where you were on days with no entry. Photos never leave your device.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -635,7 +811,7 @@
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				XROS_DEPLOYMENT_TARGET = 26.2;
 			};
@@ -644,6 +820,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		32B5DF1D30C1F74A007AA908 /* Build configuration list for PBXNativeTarget "ResidencyWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				32B5DF1E30C1F74A007AA908 /* Debug */,
+				32B5DF1F30C1F74A007AA908 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		32BD7FFE2FAF8E4300EFC27A /* Build configuration list for PBXNativeTarget "ResidencyTrackerUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
