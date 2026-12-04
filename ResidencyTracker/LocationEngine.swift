@@ -26,6 +26,22 @@ final class LocationEngine {
         return 60
     }
 
+    /// True when a fix adds nothing: it's on the same day as, and close in time and place to, the last
+    /// fix processed or the one still being geocoded. Checked before geocoding, so the steady stream of
+    /// background updates doesn't turn into a stream of network requests.
+    func isRedundant(_ location: CLLocation, inFlight: CLLocation?) -> Bool {
+        let dayKey = DayKey.make(for: location.timestamp)
+        return [lastProcessedLocation, inFlight].contains { other in
+            guard let other, DayKey.make(for: other.timestamp) == dayKey else { return false }
+            return isWithinCooldown(location, of: other)
+        }
+    }
+
+    private func isWithinCooldown(_ location: CLLocation, of other: CLLocation) -> Bool {
+        location.timestamp.timeIntervalSince(other.timestamp) < cooldownMinutes * 60
+            && location.distance(from: other) < distanceThresholdMeters
+    }
+
     /// Records the location if it's for a new day/location, or far enough from the last one.
     /// Returns true if a new entry was inserted.
     @discardableResult
@@ -35,12 +51,8 @@ final class LocationEngine {
 
         // Skip repeated fixes for the same place on the same day within the cooldown.
         // A new day always gets through, so midnight rollovers are never lost.
-        if processKey == lastProcessedKey, let last = lastProcessedLocation {
-            let timeDiff = location.timestamp.timeIntervalSince(last.timestamp)
-            let distDiff = location.distance(from: last)
-            if timeDiff < cooldownMinutes * 60 && distDiff < distanceThresholdMeters {
-                return false
-            }
+        if processKey == lastProcessedKey, let last = lastProcessedLocation, isWithinCooldown(location, of: last) {
+            return false
         }
 
         lastProcessedLocation = location

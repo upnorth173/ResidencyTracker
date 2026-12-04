@@ -19,7 +19,10 @@ class AppleGeocoderService: GeocoderService {
 
     private func saveCache() {
         if geocodeCache.count > maxCacheEntries {
-            geocodeCache.removeAll()
+            // Drop an arbitrary quarter rather than everything, so most familiar places stay cached.
+            for key in Array(geocodeCache.keys.prefix(maxCacheEntries / 4)) {
+                geocodeCache.removeValue(forKey: key)
+            }
         }
         UserDefaults.standard.set(geocodeCache, forKey: cacheKeyUserDefaults)
     }
