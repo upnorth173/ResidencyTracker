@@ -56,7 +56,8 @@ final class ThresholdAlertManager {
 
         for stat in ResidencyStats.compute(allRecords: records, year: year, today: today) {
             guard let milestone = Self.milestones.last(where: { stat.daysRemaining <= $0 }) else { continue }
-            let periodID = "\(year)|\(stat.periodLabel)|\(stat.id)"
+            // Keyed by the year the period starts, so a tax year spanning 1 January keeps the same id.
+            let periodID = "\(stat.rule.periodStartYear(for: year, today: today))|\(stat.periodLabel)|\(stat.id)"
             let id = "\(periodID)|\(milestone)"
             guard !sent.contains(id) else { continue }
 

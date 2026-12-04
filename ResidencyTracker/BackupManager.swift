@@ -16,10 +16,13 @@ nonisolated struct EvidenceDTO: Codable, Sendable {
     var contentType: String?
     var data: Data?
     var createdAt: Date?
+    /// Automatic backups store each item's data once, in the Evidence folder beside them, and name the file here.
+    var dataFile: String?
 }
 
 extension EvidenceDTO {
-    init(_ evidence: Evidence) {
+    /// Pass `includingData: false` to avoid loading the attachment from storage.
+    init(_ evidence: Evidence, includingData: Bool = true) {
         self.init(
             id: evidence.id ?? UUID().uuidString,
             dayKey: evidence.dayKey ?? "",
@@ -27,7 +30,7 @@ extension EvidenceDTO {
             note: evidence.note,
             fileName: evidence.fileName,
             contentType: evidence.contentType,
-            data: evidence.data,
+            data: includingData ? evidence.data : nil,
             createdAt: evidence.createdAt
         )
     }
@@ -94,6 +97,8 @@ class BackupManager {
     static let retainedBackupCount = 14
 
     private static let autoBackupPrefix = "AutoBackup-"
+    /// Folder beside the automatic backups holding one copy of each evidence attachment.
+    private static let evidenceFolderName = "Evidence"
 
     /// Documents/Backups, visible in the Files app under On My iPhone › ResidencyTracker.
     nonisolated static var defaultBackupDirectory: URL {
@@ -123,13 +128,74 @@ class BackupManager {
         let url = directory.appendingPathComponent("\(Self.autoBackupPrefix)\(day)-n\(records.count).json")
         // Background tasks may run while the phone is locked: this protection lets new files be
         // written then, but they can only be read once the phone has been unlocked.
-        guard await write(records: records, evidence: evidence, to: url, protection: .completeFileProtectionUnlessOpen) else { return nil }
+        let evidenceDTOs = await saveEvidenceFiles(evidence, in: directory, now: now)
+        let export = ResidencyDataExport(logs: records.map(ResidencyLogDTO.init), evidence: evidenceDTOs.isEmpty ? nil : evidenceDTOs)
+        guard await write(export, to: url, protection: .completeFileProtectionUnlessOpen) else { return nil }
         for backup in autoBackups(in: directory) where DayKey.make(for: backup.date) == day && backup.url != url {
             try? FileManager.default.removeItem(at: backup.url)
         }
         FileLogger.shared.log("Backup: Auto backup saved (\(records.count) entries).")
         pruneAutoBackups(in: directory)
+        pruneEvidenceFiles(in: directory, keeping: Set(evidenceDTOs.compactMap(\.dataFile)))
         return url
+    }
+
+    /// Writes each attachment to the evidence folder unless it's already there (evidence is only ever
+    /// added or deleted, never edited), and returns DTOs that name those files instead of embedding the
+    /// data, so daily backups don't each carry a copy of every photo.
+    private func saveEvidenceFiles(_ evidence: [Evidence], in directory: URL, now: Date) async -> [EvidenceDTO] {
+        let folder = directory.appendingPathComponent(Self.evidenceFolderName, isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        var dtos: [EvidenceDTO] = []
+        var newFiles: [(index: Int, url: URL, data: Data)] = []
+        for item in evidence {
+            var dto = EvidenceDTO(item, includingData: false)
+            let fileName = dto.id.replacingOccurrences(of: "/", with: "_")
+            let fileURL = folder.appendingPathComponent(fileName)
+            if FileManager.default.fileExists(atPath: fileURL.path) {
+                dto.dataFile = fileName
+                // Marks the file as still referenced (see pruneEvidenceFiles).
+                try? FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: fileURL.path)
+            } else if let data = item.data {
+                dto.dataFile = fileName
+                newFiles.append((dtos.count, fileURL, data))
+            }
+            dtos.append(dto)
+        }
+
+        let failed = await Task.detached(priority: .utility) {
+            newFiles.filter { file in
+                do {
+                    try file.data.write(to: file.url, options: [.atomic, .completeFileProtectionUnlessOpen])
+                    try? FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: file.url.path)
+                    return false
+                } catch {
+                    FileLogger.shared.log("Backup: Evidence write failed: \(error.localizedDescription)")
+                    return true
+                }
+            }
+        }.value
+        // Anything that couldn't be written separately is embedded instead, so the backup is still complete.
+        for file in failed {
+            dtos[file.index].dataFile = nil
+            dtos[file.index].data = file.data
+        }
+        return dtos
+    }
+
+    /// Deletes attachments for evidence that's no longer in the store, once no kept backup can refer to them.
+    /// Every backup refreshes the modification date of the files it names, so a file last touched before
+    /// the oldest kept backup is no longer referenced by any of them.
+    private func pruneEvidenceFiles(in directory: URL, keeping current: Set<String>) {
+        guard let oldest = autoBackups(in: directory).map(\.date).min() else { return }
+        let folder = directory.appendingPathComponent(Self.evidenceFolderName, isDirectory: true)
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        for file in files where !current.contains(file.lastPathComponent) {
+            guard let modified = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                  modified < oldest else { continue }
+            try? FileManager.default.removeItem(at: file)
+        }
     }
 
     /// Automatic backups in the directory, newest first.
@@ -165,15 +231,16 @@ class BackupManager {
     /// Exports all records to a temporary JSON file for sharing.
     func exportData(records: [ResidencyTracker], evidence: [Evidence] = []) async -> URL? {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("ResidencyBackup.json")
+        // A shared export is a single file, so attachments are embedded rather than stored beside it.
+        let export = ResidencyDataExport(logs: records.map(ResidencyLogDTO.init), evidence: evidence.isEmpty ? nil : evidence.map { EvidenceDTO($0) })
         // Exports are made in the foreground, so they can use the strictest protection.
-        return await write(records: records, evidence: evidence, to: url, protection: .completeFileProtection) ? url : nil
+        return await write(export, to: url, protection: .completeFileProtection) ? url : nil
     }
 
-    /// Converts models to DTOs on the main actor (SwiftData models aren't thread-safe),
-    /// then encodes and writes them in the background.
-    private func write(records: [ResidencyTracker], evidence: [Evidence], to url: URL, protection: Data.WritingOptions) async -> Bool {
-        let export = ResidencyDataExport(logs: records.map(ResidencyLogDTO.init), evidence: evidence.isEmpty ? nil : evidence.map(EvidenceDTO.init))
-        return await Task.detached(priority: .userInitiated) {
+    /// Encodes and writes the export in the background. Build it on the main actor first,
+    /// since SwiftData models aren't thread-safe.
+    private func write(_ export: ResidencyDataExport, to url: URL, protection: Data.WritingOptions) async -> Bool {
+        await Task.detached(priority: .userInitiated) {
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -202,7 +269,15 @@ class BackupManager {
 
         FileLogger.shared.log("Backup: Restoring \(decoded.logs.count) entries.")
         let inserted = decoded.logs.filter { persister.restoreEntry($0) }.count
-        let evidenceAdded = (decoded.evidence ?? []).filter { persister.restoreEvidence($0) }.count
+        // Automatic backups name attachment files in the evidence folder beside them rather than embedding the data.
+        let evidenceFolder = url.deletingLastPathComponent().appendingPathComponent(Self.evidenceFolderName, isDirectory: true)
+        let evidenceAdded = (decoded.evidence ?? []).filter { dto in
+            var dto = dto
+            if dto.data == nil, let file = dto.dataFile {
+                dto.data = try? Data(contentsOf: evidenceFolder.appendingPathComponent(file))
+            }
+            return persister.restoreEvidence(dto)
+        }.count
         FileLogger.shared.log("Backup: Restore complete. Added \(inserted) entries and \(evidenceAdded) evidence items.")
         return inserted
     }

@@ -18,6 +18,8 @@ class TrackerManager: LocationProviderDelegate {
     var statusMessage: String
     private var isStationary: Bool = false
     private var hasStarted = false
+    /// The fix currently being reverse-geocoded, so fixes from the same spot arriving meanwhile are dropped.
+    private var geocodingLocation: CLLocation?
 
     /// Location permission as last reported by the provider.
     private(set) var authorization: LocationAuthorization
@@ -109,8 +111,14 @@ class TrackerManager: LocationProviderDelegate {
     /// Geocodes a location and records it, or saves it as pending if geocoding fails.
     func handleLocation(_ location: CLLocation, source: EntrySource = .location) async {
         guard isRecordingEnabled else { return }
+        // Visits are rare and may date a different day, so only routine updates are thinned out.
+        if source == .location && engine.isRedundant(location, inFlight: geocodingLocation) { return }
 
-        if let state = await geocoderService.reverseGeocode(location: location) {
+        geocodingLocation = location
+        let resolved = await geocoderService.reverseGeocode(location: location)
+        if geocodingLocation === location { geocodingLocation = nil }
+
+        if let state = resolved {
             if engine.process(location: location, state: state, source: source) {
                 onEntriesChanged?()
             }

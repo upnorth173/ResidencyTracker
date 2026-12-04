@@ -37,6 +37,20 @@ nonisolated enum DayKey {
     static func year(of key: String) -> Int? {
         Int(key.prefix(4))
     }
+
+    /// Days since 1970-01-01 for a "yyyy-MM-dd" key, so keys can be compared by distance without
+    /// a calendar or time zone. Uses Howard Hinnant's `days_from_civil` (proleptic Gregorian).
+    static func dayNumber(_ key: String) -> Int? {
+        let parts = key.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        let (month, day) = (parts[1], parts[2])
+        let year = month <= 2 ? parts[0] - 1 : parts[0]
+        let era = (year >= 0 ? year : year - 399) / 400
+        let yearOfEra = year - era * 400
+        let dayOfYear = (153 * (month > 2 ? month - 3 : month + 9) + 2) / 5 + day - 1
+        let dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear
+        return era * 146_097 + dayOfEra - 719_468
+    }
 }
 
 /// A localized string with automatic grammar agreement, for text built outside SwiftUI views.

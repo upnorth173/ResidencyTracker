@@ -106,9 +106,29 @@ enum ResidencyStats {
                 uniqueDays: stat.uniqueDays,
                 rule: stat.rule,
                 ruleDays: days(in: counted, matching: stat.memberKeys, rule: stat.rule, year: year, today: today),
-                periodLabel: stat.rule.periodLabel(year: year),
+                periodLabel: stat.rule.periodLabel(year: year, today: today),
                 memberKeys: stat.memberKeys
             )
+        }
+
+        // A tax year or rolling window can reach into the year from outside it, so a location with no
+        // days this calendar year (e.g. the UK on 2 January) may still have days counting toward its rule.
+        let shownKeys = Set(stats.flatMap(\.memberKeys))
+        for (key, entries) in Dictionary(grouping: counted.filter { !shownKeys.contains($0.locationKey) }, by: \.locationKey) {
+            let rule = ResidencyRule.rule(forKey: key)
+            if case .calendarYear = rule.period { continue }
+            let ruleDays = days(in: counted, matching: [key], rule: rule, year: year, today: today)
+            guard ruleDays > 0 else { continue }
+            let raw = (entries.first?.locationName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            stats.append(LocationStat(
+                name: LocationKey.displayName(forKey: key, fallback: raw),
+                days: 0,
+                uniqueDays: 0,
+                rule: rule,
+                ruleDays: ruleDays,
+                periodLabel: rule.periodLabel(year: year, today: today),
+                memberKeys: [key]
+            ))
         }
 
         for group in ResidencyGroup.all {
@@ -121,23 +141,66 @@ enum ResidencyStats {
                 uniqueDays: 0,
                 rule: group.rule,
                 ruleDays: ruleDays,
-                periodLabel: group.rule.periodLabel(year: year),
+                periodLabel: group.rule.periodLabel(year: year, today: today),
                 memberKeys: group.memberKeys
             ))
         }
         return stats.sorted { statOrder($0, $1) }
     }
 
-    /// Distinct days with an entry in any of `keys`, inside the rule's period for `year`.
+    /// Days counted for any of `keys` inside the rule's period for `year`, or in its busiest
+    /// window for rolling rules judged that way (see `ResidencyRule.usesBusiestWindow`).
     static func days(in records: [ResidencyTracker], matching keys: Set<String>, rule: ResidencyRule, year: Int, today: Date = Date()) -> Int {
         guard let window = rule.window(year: year, today: today) else { return 0 }
+        let dayKeys = countedDayKeys(in: records, matching: keys, rule: rule)
+        if case .rolling(let length) = rule.period, rule.usesBusiestWindow(year: year, today: today) {
+            return busiestWindowCount(dayKeys, length: length, firstEnd: String(format: "%04d-01-01", year), lastEnd: DayKey.make(for: window.end))
+        }
         let startKey = DayKey.make(for: window.start)
         let endKey = DayKey.make(for: window.end)
-        let days = records.lazy
-            .filter { $0.countsTowardResidency && keys.contains($0.locationKey) }
-            .map(\.effectiveDayKey)
-            .filter { $0 >= startKey && $0 <= endKey }
-        return Set(days).count
+        return dayKeys.filter { $0 >= startKey && $0 <= endKey }.count
+    }
+
+    /// Days that count for any of `keys` under the rule's day-counting convention.
+    static func countedDayKeys(in records: [ResidencyTracker], matching keys: Set<String>, rule: ResidencyRule) -> Set<String> {
+        let counted = records.lazy.filter(\.countsTowardResidency)
+        switch rule.dayCounting {
+        case .anyPresence:
+            return Set(counted.filter { keys.contains($0.locationKey) }.map(\.effectiveDayKey))
+        case .endOfDay:
+            // The location of each day's latest entry; ties break on id so every device agrees.
+            var lastByDay: [String: ResidencyTracker] = [:]
+            for record in counted {
+                let day = record.effectiveDayKey
+                if let current = lastByDay[day] {
+                    let (currentDate, recordDate) = (current.date ?? .distantPast, record.date ?? .distantPast)
+                    guard recordDate > currentDate || (recordDate == currentDate && (record.id ?? "") > (current.id ?? "")) else { continue }
+                }
+                lastByDay[day] = record
+            }
+            return Set(lastByDay.filter { keys.contains($0.value.locationKey) }.keys)
+        }
+    }
+
+    /// The most days inside any `length`-day window whose last day falls between `firstEnd` and `lastEnd` (day keys, inclusive).
+    private static func busiestWindowCount(_ dayKeys: Set<String>, length: Int, firstEnd: String, lastEnd: String) -> Int {
+        guard let first = DayKey.dayNumber(firstEnd), let last = DayKey.dayNumber(lastEnd), first <= last else { return 0 }
+        let days = dayKeys.compactMap(DayKey.dayNumber).filter { $0 <= last }.sorted()
+
+        /// Number of counted days on or before day `n`.
+        func countThrough(_ n: Int) -> Int {
+            var (low, high) = (0, days.count)
+            while low < high {
+                let mid = (low + high) / 2
+                if days[mid] <= n { low = mid + 1 } else { high = mid }
+            }
+            return low
+        }
+
+        // A window holds the most days when it ends on a counted day; if none is in range,
+        // the earliest allowed window still catches days from before it.
+        let ends = days.filter { $0 >= first } + [first]
+        return ends.map { countThrough($0) - countThrough($0 - length) }.max() ?? 0
     }
 
     private static func statOrder(_ lhs: LocationStat, _ rhs: LocationStat) -> Bool {

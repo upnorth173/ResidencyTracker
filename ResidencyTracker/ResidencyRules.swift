@@ -18,12 +18,20 @@ nonisolated struct ResidencyRule: Hashable, Sendable {
         case rolling(days: Int)
     }
 
+    enum DayCounting: Hashable, Sendable {
+        /// Any day with an entry in the location counts, so a travel day counts for both places.
+        case anyPresence
+        /// Only days that end in the location count (the UK midnight test); the day's last entry decides.
+        case endOfDay
+    }
+
     let threshold: Int
     /// True when the test is "more than `threshold` days" rather than "at least".
     let requiresMoreThan: Bool
     let period: Period
     let kind: Kind
     let summary: String
+    var dayCounting: DayCounting = .anyPresence
 
     /// The number of days at which the rule is met.
     var requiredDays: Int {
@@ -50,7 +58,8 @@ nonisolated struct ResidencyRule: Hashable, Sendable {
             ),
             "GB": ResidencyRule(
                 threshold: 183, requiresMoreThan: false, period: .taxYear(startMonth: 4, startDay: 6), kind: .residency,
-                summary: String(localized: "183 or more days in the UK tax year (6 April – 5 April)")
+                summary: String(localized: "183 or more days in the UK tax year (6 April – 5 April), counting days you're in the UK at midnight"),
+                dayCounting: .endOfDay
             ),
             "AU": ResidencyRule(
                 threshold: 183, requiresMoreThan: false, period: .taxYear(startMonth: 7, startDay: 1), kind: .residency,
@@ -73,12 +82,38 @@ nonisolated struct ResidencyRule: Hashable, Sendable {
     }
 
     /// Short description of the period that `days` were counted over, e.g. "2024–25 tax year".
-    func periodLabel(year: Int) -> String {
+    func periodLabel(year: Int, today: Date = Date(), calendar: Calendar = .current) -> String {
         switch period {
-        case .calendarYear: String(year)
-        case .taxYear: String(localized: "\(String(year))–\(String(format: "%02d", (year + 1) % 100)) tax year")
-        case .rolling(let days): localizedInflected("last ^[\(days) day](inflect: true)")
+        case .calendarYear:
+            return String(year)
+        case .taxYear:
+            let startYear = periodStartYear(for: year, today: today, calendar: calendar)
+            return String(localized: "\(String(startYear))–\(String(format: "%02d", (startYear + 1) % 100)) tax year")
+        case .rolling(let days):
+            if usesBusiestWindow(year: year, today: today, calendar: calendar) {
+                return String(localized: "any \(days)-day period in \(String(year))")
+            }
+            return localizedInflected("last ^[\(days) day](inflect: true)")
         }
+    }
+
+    /// The calendar year in which the period for `year` starts. Usually `year` itself, but for the
+    /// current year it's the period containing today, so between 1 January and 5 April the UK
+    /// figures cover the tax year already under way rather than one that hasn't started.
+    func periodStartYear(for year: Int, today: Date = Date(), calendar: Calendar = .current) -> Int {
+        guard case .taxYear(let month, let day) = period,
+              year == calendar.component(.year, from: today),
+              let start = calendar.date(from: DateComponents(year: year, month: month, day: day)),
+              calendar.startOfDay(for: today) < start else { return year }
+        return year - 1
+    }
+
+    /// True when a rolling rule is judged by its busiest window ending in the year, rather than the
+    /// window ending today: always for residency tests ("more than 183 days in *any* 12-month period"),
+    /// and for stay limits in past years, so an overstay mid-year still shows.
+    func usesBusiestWindow(year: Int, today: Date = Date(), calendar: Calendar = .current) -> Bool {
+        guard case .rolling = period else { return false }
+        return kind == .residency || year < calendar.component(.year, from: today)
     }
 
     /// First and last days (inclusive) of the period that applies to `year`.
@@ -90,7 +125,8 @@ nonisolated struct ResidencyRule: Hashable, Sendable {
                   let end = calendar.date(from: DateComponents(year: year, month: 12, day: 31)) else { return nil }
             return (start, end)
         case .taxYear(let month, let day):
-            guard let start = calendar.date(from: DateComponents(year: year, month: month, day: day)),
+            let startYear = periodStartYear(for: year, today: today, calendar: calendar)
+            guard let start = calendar.date(from: DateComponents(year: startYear, month: month, day: day)),
                   let nextStart = calendar.date(byAdding: .year, value: 1, to: start),
                   let end = calendar.date(byAdding: .day, value: -1, to: nextStart) else { return nil }
             return (start, end)

@@ -41,6 +41,18 @@ struct TrackerManagerTests {
         #expect(store.allEntries().count == 1)
     }
 
+    @Test func repeatedFixesAreDroppedBeforeGeocoding() async {
+        let manager = makeManager()
+
+        for minute in [0, 5, 10] {
+            await manager.handleLocation(makeLocation(at: .local(2024, 3, 10, 12, minute)))
+        }
+        // Far enough away to be worth resolving.
+        await manager.handleLocation(makeLocation(latitude: 38.5, at: .local(2024, 3, 10, 12, 15)))
+
+        #expect(geocoder.callCount == 2)
+    }
+
     @Test func newDayIsRecordedDespiteCooldown() async {
         let manager = makeManager()
 

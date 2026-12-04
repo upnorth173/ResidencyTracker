@@ -18,7 +18,11 @@ final class MockLocationProvider: LocationProvider {
 
 final class MockGeocoderService: GeocoderService {
     var result: String? = "TestState"
-    func reverseGeocode(location: CLLocation) async -> String? { result }
+    private(set) var callCount = 0
+    func reverseGeocode(location: CLLocation) async -> String? {
+        callCount += 1
+        return result
+    }
 }
 
 /// An in-memory SwiftData store, so tests exercise the real persistence logic.

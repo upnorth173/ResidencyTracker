@@ -52,6 +52,71 @@ struct RulesAndCoverageTests {
         #expect(schengen.statusText == "Limit reached")
     }
 
+    @Test func currentYearUsesTheTaxYearInProgress() throws {
+        let uk = try #require(Locale.current.localizedString(forRegionCode: "GB"))
+        addDays(uk, from: .local(2024, 4, 6), count: 175)   // 6 Apr – 27 Sep 2024
+
+        // In February 2025 the 2024–25 tax year is still under way, not the 2025–26 one.
+        let today = Date.local(2025, 2, 1)
+        let stat = try #require(ResidencyStats.compute(allRecords: store.allEntries(), year: 2025, today: today).first { $0.name == uk })
+        #expect(stat.ruleDays == 175)
+        #expect(stat.periodLabel == "2024–25 tax year")
+
+        let defaults = try #require(UserDefaults(suiteName: "alerts-\(UUID())"))
+        let alerts = ThresholdAlertManager(defaults: defaults).pendingAlerts(records: store.allEntries(), today: today)
+        #expect(alerts.map(\.id) == ["2024|2024–25 tax year|\(uk)|14"])
+    }
+
+    @Test func ukCountsOnlyDaysEndingInTheUK() throws {
+        let uk = try #require(Locale.current.localizedString(forRegionCode: "GB"))
+        let france = try #require(Locale.current.localizedString(forRegionCode: "FR"))
+        // Arrives in the UK in the evening: counts. Leaves for France the next afternoon: doesn't.
+        store.context.insert(ResidencyLog(date: .local(2024, 5, 1, 9), locationName: france, latitude: 1, longitude: 1))
+        store.context.insert(ResidencyLog(date: .local(2024, 5, 1, 18), locationName: uk, latitude: 1, longitude: 1))
+        store.context.insert(ResidencyLog(date: .local(2024, 5, 2, 9), locationName: uk, latitude: 1, longitude: 1))
+        store.context.insert(ResidencyLog(date: .local(2024, 5, 2, 15), locationName: france, latitude: 1, longitude: 1))
+
+        let stats = ResidencyStats.compute(allRecords: store.allEntries(), year: 2024, today: .local(2024, 12, 31))
+        let ukStat = try #require(stats.first { $0.name == uk })
+        let franceStat = try #require(stats.first { $0.name == france })
+
+        #expect(ukStat.days == 2)        // present on both days
+        #expect(ukStat.ruleDays == 1)    // but at midnight only on 1 May
+        #expect(franceStat.ruleDays == 2)  // other rules still count any presence
+    }
+
+    @Test func rollingResidencyUsesTheBusiestWindow() throws {
+        let nz = try #require(Locale.current.localizedString(forRegionCode: "NZ"))
+        addDays(nz, from: .local(2023, 7, 1), count: 190)   // 1 Jul 2023 – 6 Jan 2024
+
+        // The 365 days ending today hold only 6 of them, but the window ending 6 Jan 2024 holds all 190.
+        let stat = try #require(ResidencyStats.compute(allRecords: store.allEntries(), year: 2024, today: .local(2024, 12, 31)).first { $0.name == nz })
+
+        #expect(stat.ruleDays == 190)
+        #expect(stat.isMet)
+        #expect(stat.periodLabel == "any 365-day period in 2024")
+    }
+
+    @Test func pastYearShowsAMidYearSchengenOverstay() throws {
+        let france = try #require(Locale.current.localizedString(forRegionCode: "FR"))
+        addDays(france, from: .local(2023, 3, 1), count: 100)
+
+        let past = try #require(ResidencyStats.compute(allRecords: store.allEntries(), year: 2023, today: .local(2024, 6, 1)).first { $0.name == "Schengen Area" })
+        #expect(past.ruleDays == 100)
+        #expect(past.isMet)
+
+        // For the current year, the stay limit is still measured over the 180 days ending today.
+        let current = try #require(ResidencyStats.compute(allRecords: store.allEntries(), year: 2023, today: .local(2023, 12, 31)).first { $0.name == "Schengen Area" })
+        #expect(current.ruleDays == 0)
+    }
+
+    @Test func dayNumbersCountCalendarDays() {
+        #expect(DayKey.dayNumber("1970-01-01") == 0)
+        #expect(DayKey.dayNumber("2024-03-01").map { $0 - (DayKey.dayNumber("2024-02-28") ?? 0) } == 2)
+        #expect(DayKey.dayNumber("2025-01-01").map { $0 - (DayKey.dayNumber("2024-01-01") ?? 0) } == 366)
+        #expect(DayKey.dayNumber("not a key") == nil)
+    }
+
     @Test func projectionExtrapolatesCurrentPace() throws {
         // 100 of the first 100 days of 2024 in Oregon: on pace to reach 183 on day 183 (1 July).
         addDays("Oregon", from: .local(2024, 1, 1), count: 100)

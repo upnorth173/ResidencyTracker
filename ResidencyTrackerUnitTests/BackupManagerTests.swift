@@ -57,6 +57,31 @@ struct BackupManagerTests {
         #expect(Set(store.allEntries().compactMap(\.locationName)) == ["Idaho", "Montana"])
     }
 
+    @Test func autoBackupStoresEvidenceOnceBesideTheBackups() async throws {
+        let source = try TestStore()
+        source.persister.insertEntryIfUnique(date: .local(2024, 5, 1), locationName: "Oregon", latitude: 44, longitude: -120)
+        let photo = Evidence(dayKey: "2024-05-01", title: "Receipt", fileName: "receipt.jpg", contentType: "public.jpeg", data: Data(repeating: 7, count: 1024))
+        source.context.insert(photo)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("backups-\(UUID())", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let first = try #require(await BackupManager.shared.performAutoBackup(records: source.allEntries(), evidence: [photo], directory: directory, now: .local(2024, 5, 1)))
+        let second = try #require(await BackupManager.shared.performAutoBackup(records: source.allEntries(), evidence: [photo], directory: directory, now: .local(2024, 5, 2)))
+
+        // One attachment file, referenced from both backups rather than embedded in them.
+        let evidenceFiles = try FileManager.default.contentsOfDirectory(atPath: directory.appendingPathComponent("Evidence").path)
+        #expect(evidenceFiles == [photo.id])
+        for url in [first, second] {
+            #expect(try Data(contentsOf: url).count < 1024)
+        }
+
+        let destination = try TestStore()
+        try BackupManager.shared.restore(from: second, persister: destination.persister)
+        let restored = try #require(destination.persister.fetchAllEvidence().first)
+        #expect(restored.data == photo.data)
+        #expect(restored.title == "Receipt")
+    }
+
     @Test func restoreRejectsInvalidFile() throws {
         let store = try TestStore()
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("not-a-backup-\(UUID()).json")
