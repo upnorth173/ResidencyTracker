@@ -53,6 +53,33 @@ struct TrackerManagerTests {
         #expect(geocoder.callCount == 2)
     }
 
+    @Test func lateResolvingPendingEntryDoesNotReplaceTheDaysFirstEntry() async {
+        let manager = makeManager()
+        // Recorded just after midnight, then a fix that couldn't be geocoded until the afternoon.
+        store.persister.insertEntryIfUnique(date: .local(2024, 3, 10, 0, 1), locationName: "TestState", latitude: 37, longitude: -122)
+        store.persister.insertEntry(date: .local(2024, 3, 10, 16, 47), locationName: Constants.pendingName, latitude: 37, longitude: -122, isPending: true, status: Constants.pending)
+
+        await manager.resolvePendingEntries()
+
+        let entries = store.allEntries()
+        #expect(entries.count == 1)
+        #expect(entries.first?.date == .local(2024, 3, 10, 0, 1))
+    }
+
+    @Test func arrivalFixesAreRequestedAtMostEveryTenMinutes() {
+        let manager = makeManager()
+        let start = Date.local(2024, 3, 10, 9)
+
+        // Stop-and-go: moving and stopping every minute for half an hour.
+        for minute in 0..<30 {
+            let now = start.addingTimeInterval(Double(minute) * 60)
+            manager.didUpdateMotion(false, now: now)
+            manager.didUpdateMotion(true, now: now.addingTimeInterval(30))
+        }
+
+        #expect(provider.requestCount == 3)
+    }
+
     @Test func newDayIsRecordedDespiteCooldown() async {
         let manager = makeManager()
 
