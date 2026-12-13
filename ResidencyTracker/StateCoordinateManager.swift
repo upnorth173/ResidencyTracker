@@ -90,4 +90,32 @@ nonisolated struct USState: Sendable {
         guard let state = lookup(name) else { return nil }
         return (state.latitude, state.longitude)
     }
+
+    /// The state's time zone; for states spanning two, the one most residents live in.
+    var timeZone: TimeZone? {
+        Self.timeZoneIdentifiers[abbreviation].flatMap(TimeZone.init(identifier:))
+    }
+
+    private static let timeZoneIdentifiers: [String: String] = {
+        var zones: [String: String] = [:]
+        for code in ["CT", "DE", "DC", "FL", "GA", "KY", "ME", "MD", "MA", "NH", "NJ", "NY", "NC", "OH", "PA", "RI", "SC", "VT", "VA", "WV"] {
+            zones[code] = "America/New_York"
+        }
+        for code in ["AL", "AR", "IL", "IA", "KS", "LA", "MN", "MS", "MO", "NE", "ND", "OK", "SD", "TN", "TX", "WI"] {
+            zones[code] = "America/Chicago"
+        }
+        for code in ["CO", "MT", "NM", "UT", "WY"] {
+            zones[code] = "America/Denver"
+        }
+        for code in ["CA", "NV", "OR", "WA"] {
+            zones[code] = "America/Los_Angeles"
+        }
+        zones["IN"] = "America/Indiana/Indianapolis"
+        zones["MI"] = "America/Detroit"
+        zones["ID"] = "America/Boise"
+        zones["AZ"] = "America/Phoenix"
+        zones["AK"] = "America/Anchorage"
+        zones["HI"] = "Pacific/Honolulu"
+        return zones
+    }()
 }

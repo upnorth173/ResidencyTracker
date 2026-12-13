@@ -96,10 +96,12 @@ enum LegacyStoreRecovery {
         let dayKey: String?
     }
 
-    /// Reads entries straight from the SQLite file, read-only, so the old store is never migrated or synced.
+    /// Reads entries straight from the SQLite file, so the old store is never migrated or synced.
+    /// It's opened read-write only so SQLite can attach its write-ahead log (a read-only connection
+    /// can't create the log's index file); nothing is written to it.
     static func readEntries(at url: URL) -> [Row]? {
         var db: OpaquePointer?
-        guard sqlite3_open_v2(url.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+        guard sqlite3_open_v2(url.path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else {
             sqlite3_close(db)
             return nil
         }

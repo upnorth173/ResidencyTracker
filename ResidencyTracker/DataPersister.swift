@@ -20,6 +20,8 @@ protocol DataPersister: AnyObject {
     func migrateLocationNames()
     func migrateLocationCodes()
     func migrateUnknownToPending()
+    /// Gives entries saved without a day key a permanent one (see `LegacyDay`).
+    func backfillDayKeys()
     func checkDataIntegrity()
 }
 
@@ -57,17 +59,22 @@ class SwiftDataPersister: DataPersister {
             let location: String
         }
 
-        let groups = Dictionary(grouping: fetchAllEntries()) { entry in
+        // Only entries with a stored day key are compared. A legacy entry's day depends on the
+        // device's current time zone, so after travel it could wrongly match the day before and
+        // the only entry for a day would be deleted. Legacy entries get a key from backfillDayKeys().
+        let groups = Dictionary(grouping: fetchAllEntries().filter { $0.dayKey != nil }) { entry in
             EntryKey(day: entry.effectiveDayKey, location: entry.locationKey)
         }
 
         var deletedCount = 0
         for (_, entries) in groups where entries.count > 1 {
-            // Keep the most recent entry of each day/location pair. Ties break on id, so every
-            // synced device picks the same survivor and they can't delete each other's copy.
+            // Keep the earliest entry of each day/location pair: it records when you were first
+            // there. Keeping the latest let a late-resolving pending entry replace the day's first
+            // record over and over. Ties break on id, so every synced device picks the same survivor
+            // and they can't delete each other's copy.
             let sortedEntries = entries.sorted { lhs, rhs in
-                let (lhsDate, rhsDate) = (lhs.date ?? .distantPast, rhs.date ?? .distantPast)
-                return lhsDate != rhsDate ? lhsDate > rhsDate : (lhs.id ?? "") < (rhs.id ?? "")
+                let (lhsDate, rhsDate) = (lhs.date ?? .distantFuture, rhs.date ?? .distantFuture)
+                return lhsDate != rhsDate ? lhsDate < rhsDate : (lhs.id ?? "") < (rhs.id ?? "")
             }
             for entry in sortedEntries.dropFirst() {
                 modelContext.delete(entry)
@@ -225,6 +232,21 @@ class SwiftDataPersister: DataPersister {
             save()
             FileLogger.shared.log("DB: Migrated 'Unknown' entries to 'Pending'.")
         }
+    }
+
+    func backfillDayKeys() {
+        let descriptor = FetchDescriptor<ResidencyTracker>(predicate: #Predicate { $0.dayKey == nil && $0.date != nil })
+        let legacy = (try? modelContext.fetch(descriptor)) ?? []
+        guard !legacy.isEmpty else { return }
+        for entry in legacy {
+            guard let date = entry.date else { continue }
+            let zone = entry.timeZoneIdentifier.flatMap(TimeZone.init(identifier:))
+                ?? LegacyDay.timeZone(locationName: entry.locationName, latitude: entry.latitude, longitude: entry.longitude)
+            entry.dayKey = LegacyDay.dayKey(date: date, timeZone: zone)
+            entry.timeZoneIdentifier = zone.identifier
+        }
+        save()
+        FileLogger.shared.log("DB: Gave \(legacy.count) older entries a permanent day.")
     }
 
     func checkDataIntegrity() {

@@ -20,6 +20,9 @@ class TrackerManager: LocationProviderDelegate {
     private var hasStarted = false
     /// The fix currently being reverse-geocoded, so fixes from the same spot arriving meanwhile are dropped.
     private var geocodingLocation: CLLocation?
+    /// When a fix was last requested because the phone came to a stop (see `didUpdateMotion`).
+    private var lastArrivalFixDate: Date = .distantPast
+    private let arrivalFixInterval: TimeInterval = 10 * 60
 
     /// Location permission as last reported by the provider.
     private(set) var authorization: LocationAuthorization
@@ -27,6 +30,8 @@ class TrackerManager: LocationProviderDelegate {
     var isBackgroundRefreshAvailable = true
     /// Called after a new entry is recorded or pending entries are resolved, e.g. to check alerts or refresh the widget.
     var onEntriesChanged: (() -> Void)?
+    /// A store from before the app moved into its App Group container, to recover missing entries from once.
+    var legacyStoreURL: URL?
 
     init(locationProvider: LocationProvider, geocoderService: GeocoderService, dataPersister: DataPersister, isRecordingEnabled: Bool? = nil) {
         self.locationProvider = locationProvider
@@ -91,6 +96,12 @@ class TrackerManager: LocationProviderDelegate {
         dataPersister.migrateLocationNames()
         dataPersister.migrateLocationCodes()
         dataPersister.migrateUnknownToPending()
+        // Fix legacy entries' days before anything compares days, then recover entries lost to the
+        // old time-zone-dependent duplicate check from the pre-App Group store.
+        dataPersister.backfillDayKeys()
+        if let legacyStoreURL {
+            LegacyStoreRecovery.recover(from: legacyStoreURL, into: dataPersister)
+        }
         dataPersister.checkDataIntegrity()
         dataPersister.purgeAllDuplicates()
         await resolvePendingEntries()
@@ -152,12 +163,18 @@ class TrackerManager: LocationProviderDelegate {
         statusMessage = String(localized: "Location Saved - Resolving")
     }
 
-    func didUpdateMotion(_ stationary: Bool) {
-        // Arriving somewhere (moving -> stationary) is a good moment for a fresh fix.
-        if stationary && !isStationary {
+    func didUpdateMotion(_ stationary: Bool, now: Date) {
+        // Arriving somewhere (moving -> stationary) is a good moment for a fresh fix, but stop-and-go
+        // driving arrives every few minutes, so at most one such fix is requested per interval.
+        if stationary && !isStationary && now.timeIntervalSince(lastArrivalFixDate) >= arrivalFixInterval {
+            lastArrivalFixDate = now
             recordCurrentLocation()
         }
         isStationary = stationary
+    }
+
+    func didUpdateMotion(_ stationary: Bool) {
+        didUpdateMotion(stationary, now: Date())
     }
 
     func didFailWithError(_ error: Error) {

@@ -37,6 +37,12 @@ struct ResidencyTrackerApp: App {
                 geocoderService: geocoder,
                 dataPersister: SwiftDataPersister(modelContext: container.mainContext)
             )
+            // With an App Group, SwiftData keeps the store in the group container; the one from
+            // before that is still in the app's own container and may hold entries lost since.
+            if !UITestSupport.isActive,
+               container.configurations.first?.url.standardizedFileURL != LegacyStoreRecovery.defaultURL.standardizedFileURL {
+                manager.legacyStoreURL = LegacyStoreRecovery.defaultURL
+            }
             manager.onEntriesChanged = { [weak manager] in
                 guard let manager else { return }
                 Self.entriesDidChange(records: manager.dataPersister.fetchAllEntries())

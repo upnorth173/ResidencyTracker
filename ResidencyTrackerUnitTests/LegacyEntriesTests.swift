@@ -3,6 +3,10 @@ import SwiftData
 import Testing
 @testable import ResidencyTracker
 
+private func utc(_ string: String) -> Date {
+    ISO8601DateFormatter().date(from: string)!
+}
+
 /// Entries saved without a day key used to move a day when the phone changed time zone, which let the
 /// duplicate check delete the only entry for a day. These reproduce a Florida → Minnesota trip.
 @MainActor
@@ -16,10 +20,6 @@ struct LegacyEntriesTests {
 
     init() throws {
         store = try TestStore()
-    }
-
-    private static func utc(_ string: String) -> Date {
-        ISO8601DateFormatter().date(from: string)!
     }
 
     @discardableResult
