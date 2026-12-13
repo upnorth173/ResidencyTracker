@@ -187,6 +187,7 @@
 				32B5DF0830C1F74A007AA908 /* Sources */,
 				32B5DF0930C1F74A007AA908 /* Frameworks */,
 				32B5DF0A30C1F74A007AA908 /* Resources */,
+				32EDC71E30CC462000451019 /* ShellScript */,
 			);
 			buildRules = (
 			);
@@ -257,6 +258,7 @@
 				DA229CB82F4B9A750057F10C /* Frameworks */,
 				DA229CB92F4B9A750057F10C /* Resources */,
 				32B5DF2130C1F74A007AA908 /* Embed Foundation Extensions */,
+				32EDC71D30CC449400451019 /* ShellScript */,
 			);
 			buildRules = (
 			);
@@ -353,6 +355,47 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		32EDC71D30CC449400451019 /* ShellScript */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "${SRCROOT}/Scripts/set-build-date.sh\n";
+		};
+		32EDC71E30CC462000451019 /* ShellScript */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "${SRCROOT}/Scripts/set-build-date.sh\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		32B5DF0830C1F74A007AA908 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -415,6 +458,7 @@
 				DEVELOPMENT_TEAM = W8LV5G2JCG;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ResidencyWidget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Residency;
@@ -459,6 +503,7 @@
 				DEVELOPMENT_TEAM = W8LV5G2JCG;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ResidencyWidget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Residency;
@@ -717,6 +762,7 @@
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ResidencyTracker/Info.plist;
@@ -774,6 +820,7 @@
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ResidencyTracker/Info.plist;
