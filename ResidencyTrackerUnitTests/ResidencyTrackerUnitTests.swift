@@ -76,7 +76,7 @@ struct DataPersisterTests {
         #expect(country.locationName == "Canada")
     }
 
-    @Test func purgeKeepsLatestEntryPerDayAndLocation() {
+    @Test func purgeKeepsEarliestEntryPerDayAndLocation() {
         let early = ResidencyLog(date: .local(2024, 6, 15, 8), locationName: "Ohio", latitude: 0, longitude: 0)
         let late = ResidencyLog(date: .local(2024, 6, 15, 20), locationName: "ohio", latitude: 0, longitude: 0)
         let otherDay = ResidencyLog(date: .local(2024, 6, 16, 8), locationName: "Ohio", latitude: 0, longitude: 0)
@@ -87,8 +87,8 @@ struct DataPersisterTests {
 
         let remaining = store.allEntries()
         #expect(remaining.count == 2)
-        #expect(remaining.contains { $0.date == late.date })
-        #expect(!remaining.contains { $0.date == early.date })
+        #expect(remaining.contains { $0.date == early.date })
+        #expect(!remaining.contains { $0.date == late.date })
     }
 
     @Test func integrityCheckFlagsMissingCoordinatesButNotPending() {

@@ -96,8 +96,12 @@ class CoreLocationProvider: NSObject, LocationProvider, CLLocationManagerDelegat
     private func startMotionTracking() {
         guard CMMotionActivityManager.isActivityAvailable() else { return }
         motionManager.startActivityUpdates(to: .main) { [weak self] activity in
-            guard let activity = activity else { return }
-            self?.delegate?.didUpdateMotion(activity.stationary)
+            // Low-confidence and "unknown" readings flicker between stationary and not, even with the
+            // phone on a table, which turned into thousands of fix requests a day. Only clear readings count.
+            guard let activity, !activity.unknown, activity.confidence != .low else { return }
+            let isMoving = activity.walking || activity.running || activity.cycling || activity.automotive
+            guard activity.stationary || isMoving else { return }
+            self?.delegate?.didUpdateMotion(activity.stationary && !isMoving)
         }
     }
 
